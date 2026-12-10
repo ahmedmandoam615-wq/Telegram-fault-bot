@@ -66,6 +66,36 @@ def init_db():
         """
     )
     conn.commit()
+    # Seed from seed_faults.json (bundled with the repo) only when the
+    # live database is empty, so faults saved locally reach Railway
+    # on redeploy without duplicating faults already added via /add.
+    try:
+        count = conn.execute("SELECT COUNT(*) FROM faults").fetchone()[0]
+        if count == 0:
+            import json as _json
+
+            seed_path = os.path.join(os.path.dirname(__file__), "seed_faults.json")
+            if os.path.exists(seed_path):
+                with open(seed_path, encoding="utf-8") as _f:
+                    seed = _json.load(_f)
+                for _row in seed:
+                    conn.execute(
+                        "INSERT INTO faults (created_at, model, fault, exam, tried, suspect, solution, alt)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            _row.get("created_at", ""),
+                            _row.get("model", ""),
+                            _row.get("fault", ""),
+                            _row.get("exam", ""),
+                            _row.get("tried", ""),
+                            _row.get("suspect", ""),
+                            _row.get("solution", ""),
+                            _row.get("alt", ""),
+                        ),
+                    )
+                conn.commit()
+    except Exception:
+        pass
     conn.close()
 
 
